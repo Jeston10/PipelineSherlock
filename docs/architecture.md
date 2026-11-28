@@ -983,6 +983,59 @@ per-project write-back without a global token is a later refinement.
 
 ---
 
+## 23. Transport hardening: security headers & CORS **[Built: M8 slice 1]**
+
+Before the service can face the public internet it must carry hardening response
+headers and enforce a strict cross-origin policy for the browser dashboard. Slice
+1 adds two middlewares to the chain, positioned so headers reach every response
+and a cross-origin preflight is answered before authentication.
+
+```mermaid
+flowchart LR
+    REQ["request"] --> REC["recover"]:::built
+    REC --> LOG["log"]:::built
+    LOG --> RID["request id"]:::built
+    RID --> SEC["security headers<br/>(HSTS opt-in, CSP,<br/>nosniff, frame-deny)"]:::new
+    SEC --> CORS["CORS allow-list"]:::new
+    CORS -->|"preflight (OPTIONS)"| P204["204, no next"]:::new
+    CORS --> AUTH["auth (M6)"]:::built
+    AUTH --> MUX["handlers"]:::built
+
+    classDef built fill:#1f6feb22,stroke:#1f6feb,stroke-width:2px;
+    classDef new fill:#2ea04322,stroke:#2ea043,stroke-width:2px;
+    class REQ,REC,LOG,RID,AUTH,MUX built;
+    class SEC,CORS,P204 new;
+```
+
+**Walkthrough.** `securityHeadersMiddleware` sets, on every response: `X-Content-Type-Options:
+nosniff` (no MIME sniffing), `X-Frame-Options: DENY` plus a `Content-Security-Policy`
+of `default-src 'none'; frame-ancestors 'none'` (the API serves only JSON and
+should never be framed or load sub-resources), and `Referrer-Policy: no-referrer`.
+`Strict-Transport-Security` is sent only when `SECURITY_HSTS_ENABLED` is set,
+because HSTS must not be advertised over plain HTTP — TLS terminates at the
+ingress (a reverse proxy / load balancer), so the deployment opts in once it is
+reached over HTTPS. It sits outside CORS so the headers are present even on a
+preflight response.
+
+`corsMiddleware` enforces an **allow-list**, not a wildcard. A request whose
+`Origin` is in `CORS_ALLOWED_ORIGINS` gets that exact origin echoed in
+`Access-Control-Allow-Origin` (never `*`, so a specific trusted origin is named)
+with the permitted methods and headers (`Authorization` among them, for the
+bearer key) and a 10-minute preflight cache; `Vary: Origin` is always set so a
+shared cache never reuses one origin's response for another. A cross-origin
+preflight (`OPTIONS` with `Access-Control-Request-Method`) is answered here with
+`204` before auth, so the browser's unauthenticated preflight is not rejected by
+the API-key check. A disallowed origin receives no allow headers, so the browser
+blocks it; requests with no `Origin` (same-origin or non-browser clients) pass
+through untouched. The allow-list is empty by default, granting no cross-origin
+browser access until an operator configures the dashboard's origin.
+
+TLS itself is terminated at the ingress rather than in-process; the service
+expects to run behind it and to reach Postgres with `sslmode=verify-full` in
+production (database TLS specifics land in M12 slice 1).
+
+---
+
 ## Related documents
 
 - [ADR 0001 — Record architecture decisions](adr/0001-record-architecture-decisions.md)

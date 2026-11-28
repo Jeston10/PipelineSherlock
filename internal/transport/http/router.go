@@ -39,11 +39,18 @@ func NewRouter(deps Deps) http.Handler {
 	mux.HandleFunc("POST /api/v1/webhooks/gitlab", api.gitlabWebhook)
 
 	// Middleware is applied outermost-first: recovery wraps logging wraps the
-	// request-id assignment wraps the mux.
+	// request-id assignment wraps the security/CORS headers wraps auth wraps the
+	// mux. Security headers sit outside CORS so they are present even on a
+	// preflight response, and both sit outside auth so a cross-origin preflight is
+	// answered without a credential.
 	return recoverMiddleware(logger)(
 		logMiddleware(logger)(
 			requestIDMiddleware(
-				authMiddleware(deps.APIKeys)(mux),
+				securityHeadersMiddleware(deps.HSTSEnabled)(
+					corsMiddleware(deps.AllowedOrigins)(
+						authMiddleware(deps.APIKeys)(mux),
+					),
+				),
 			),
 		),
 	)

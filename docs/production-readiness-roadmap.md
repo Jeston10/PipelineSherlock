@@ -162,20 +162,20 @@ flowchart TD
 
 Goal: safe to expose publicly — TLS, security headers, CORS, and rate limiting.
 
-### M8 · Slice 1 — TLS, security headers & CORS **[Planned]**
+### M8 · Slice 1 — TLS, security headers & CORS **[Built — see architecture.md §23]**
 
 **Goal.** Enforce HTTPS posture and a strict cross-origin policy.
-**Changes.** Security-header middleware (HSTS, `X-Content-Type-Options`,
+**Changes.** Security-header middleware (HSTS opt-in, `X-Content-Type-Options`,
 `X-Frame-Options`, `Referrer-Policy`, CSP for API responses); configurable CORS
 allow-list for the dashboard origin; document TLS termination at the ingress and
 set DB `sslmode=verify-full` expectations (DB TLS lands in M12.1).
 **Tests.** Middleware unit tests (headers present; CORS allow/deny; preflight).
-**Done when.** Responses carry the headers; only allow-listed origins pass CORS.
+**Done when.** Responses carry the headers; only allow-listed origins pass CORS. ✅
 
 ```mermaid
 flowchart LR
-    ING["ingress / TLS termination"]:::planned --> SEC["security-headers + CORS<br/>middleware"]:::planned
-    SEC --> AUTH["auth middleware (M6)"]:::planned
+    ING["ingress / TLS termination"]:::built --> SEC["security-headers + CORS<br/>middleware"]:::built
+    SEC --> AUTH["auth middleware (M6)"]:::built
     AUTH --> H["handlers"]:::built
 
     classDef built fill:#1f6feb22,stroke:#1f6feb,stroke-width:2px;

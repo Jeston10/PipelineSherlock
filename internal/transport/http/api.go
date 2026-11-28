@@ -39,6 +39,12 @@ type Deps struct {
 	APIKeys         APIKeyAuthenticator
 	Logger          *slog.Logger
 	MaxWebhookBytes int64
+	// AllowedOrigins is the CORS allow-list of browser origins (e.g. the
+	// dashboard). Empty means no cross-origin browser access is granted.
+	AllowedOrigins []string
+	// HSTSEnabled advertises Strict-Transport-Security. Enable only when the
+	// service is served over HTTPS (TLS terminates at the ingress).
+	HSTSEnabled bool
 }
 
 func (d Deps) maxWebhookBytes() int64 {

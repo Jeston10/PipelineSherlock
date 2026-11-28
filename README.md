@@ -242,9 +242,15 @@ web/                   # React + TypeScript dashboard (incidents list + detail +
   then the global `GITLAB_TOKEN`), and a project with neither reconciles from the
   webhook payload. Store one with `PROJECT_GITLAB_TOKEN=… server set-project-token
   <owner> <gitlab_project_id>`. See [docs/architecture.md](docs/architecture.md) §22.
+- **Built (M8 slice 1):** transport hardening — security-header middleware on
+  every response (`nosniff`, `X-Frame-Options: DENY`, a locked-down CSP,
+  `Referrer-Policy`, and opt-in HSTS via `SECURITY_HSTS_ENABLED` for HTTPS
+  deployments) and a strict allow-list CORS policy (`CORS_ALLOWED_ORIGINS`) that
+  echoes only trusted origins and answers preflight before auth. TLS terminates
+  at the ingress. See [docs/architecture.md](docs/architecture.md) §23.
 - **Not yet built:** the rest of the
   [production-readiness roadmap](docs/production-readiness-roadmap.md) (M8
-  onward — transport hardening, safe deploys & config, observability, …),
+  slice 2 onward — rate limiting, safe deploys & config, observability, …),
   dashboard
   authentication (M14), deep-linkable incident selection (URL state), richer
   flaky/regression detection using success data and timing, and any benchmark

@@ -2,7 +2,7 @@
 
 Living status for PipelineSherlock. Updated as milestones progress.
 
-Last updated: 2026-11-27 (M7 slice 2)
+Last updated: 2026-11-28 (M8 slice 1)
 
 ## Milestone 0 — Foundation ✅ complete
 
@@ -383,6 +383,30 @@ Verified locally: `gofmt`/`go vet`/`go build` clean, `go test ./...` green
 Verified locally: `gofmt`/`go vet`/`go build` clean, `go test ./...` green
 (crypto 86.2%, application 82.7%, config 81.2%, gitlab 84.1% — all ≥80%), and
 `-tags=integration` compiles. See [docs/architecture.md](docs/architecture.md) §22.
+
+## Milestone 8 — Transport hardening 🚧 in progress
+
+### Slice 1 — TLS posture, security headers & CORS ✅ done (this slice)
+
+- `transport/http.securityHeadersMiddleware`: sets `X-Content-Type-Options:
+  nosniff`, `X-Frame-Options: DENY`, `Content-Security-Policy: default-src 'none';
+  frame-ancestors 'none'` and `Referrer-Policy: no-referrer` on every response;
+  `Strict-Transport-Security` only when `SECURITY_HSTS_ENABLED` is set (HSTS must
+  not be sent over plain HTTP; TLS terminates at the ingress).
+- `transport/http.corsMiddleware`: strict allow-list CORS — echoes an allowed
+  `Origin` (never `*`), sets methods/headers/max-age and always `Vary: Origin`,
+  and answers a cross-origin preflight with `204` before auth. Disallowed origins
+  get no allow headers; originless requests pass through. Allow-list empty by
+  default.
+- Chain is now recover → log → request-id → security headers → CORS → auth → mux.
+- `config`: `CORSAllowedOrigins` (from `CORS_ALLOWED_ORIGINS`, comma-separated)
+  and `HSTSEnabled` (from `SECURITY_HSTS_ENABLED`); wired into the router `Deps`.
+- Unit-tested: headers present, HSTS on/off, CORS allow/deny, preflight 204,
+  originless pass-through, and config parsing/defaults.
+
+Verified locally: `gofmt`/`go vet`/`go build` clean, `go test ./...` green
+(transport/http 85.7%, config 83.0% — all ≥80%), and `-tags=integration`
+compiles. See [docs/architecture.md](docs/architecture.md) §23.
 
 ## Production readiness (post-M5)
 

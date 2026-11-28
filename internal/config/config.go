@@ -46,6 +46,12 @@ type Config struct {
 	// per-project secrets at rest (e.g. per-project GitLab tokens). Empty disables
 	// per-project credential storage. It is resolved through the secret provider.
 	EncryptionKey string
+	// CORSAllowedOrigins is the CORS allow-list of browser origins (e.g. the
+	// dashboard). Empty means no cross-origin browser access is granted.
+	CORSAllowedOrigins []string
+	// HSTSEnabled advertises Strict-Transport-Security. Enable only when the
+	// service is served over HTTPS (TLS terminates at the ingress).
+	HSTSEnabled bool
 }
 
 // Default values applied when an optional variable is unset.
@@ -93,17 +99,19 @@ func Load(getenv Getenv) (Config, error) {
 	}
 
 	cfg := Config{
-		Env:              firstNonEmpty(getenv("APP_ENV"), "development"),
-		HTTPAddr:         firstNonEmpty(getenv("HTTP_ADDR"), defaultHTTPAddr),
-		DatabaseURL:      strings.TrimSpace(databaseURL),
-		RedisURL:         strings.TrimSpace(getenv("REDIS_URL")),
-		ShutdownTimeout:  defaultShutdownTimeout,
-		ReadTimeout:      defaultReadTimeout,
-		WriteTimeout:     defaultWriteTimeout,
-		GitLabBaseURL:    firstNonEmpty(getenv("GITLAB_BASE_URL"), defaultGitLabBaseURL),
-		GitLabToken:      strings.TrimSpace(gitlabToken),
-		WriteBackEnabled: boolEnv(getenv, "GITLAB_WRITEBACK_ENABLED"),
-		EncryptionKey:    strings.TrimSpace(encryptionKey),
+		Env:                firstNonEmpty(getenv("APP_ENV"), "development"),
+		HTTPAddr:           firstNonEmpty(getenv("HTTP_ADDR"), defaultHTTPAddr),
+		DatabaseURL:        strings.TrimSpace(databaseURL),
+		RedisURL:           strings.TrimSpace(getenv("REDIS_URL")),
+		ShutdownTimeout:    defaultShutdownTimeout,
+		ReadTimeout:        defaultReadTimeout,
+		WriteTimeout:       defaultWriteTimeout,
+		GitLabBaseURL:      firstNonEmpty(getenv("GITLAB_BASE_URL"), defaultGitLabBaseURL),
+		GitLabToken:        strings.TrimSpace(gitlabToken),
+		WriteBackEnabled:   boolEnv(getenv, "GITLAB_WRITEBACK_ENABLED"),
+		EncryptionKey:      strings.TrimSpace(encryptionKey),
+		CORSAllowedOrigins: splitList(getenv("CORS_ALLOWED_ORIGINS")),
+		HSTSEnabled:        boolEnv(getenv, "SECURITY_HSTS_ENABLED"),
 	}
 
 	if d, err := durationEnv(getenv, "SHUTDOWN_TIMEOUT"); err != nil {
@@ -200,6 +208,22 @@ func durationEnv(getenv Getenv, key string) (time.Duration, error) {
 		return time.Duration(n) * time.Second, nil
 	}
 	return 0, fmt.Errorf("%s %q is not a valid duration", key, raw)
+}
+
+// splitList parses a comma-separated environment value into a trimmed,
+// non-empty slice. An unset or blank value yields nil.
+func splitList(raw string) []string {
+	parts := strings.Split(raw, ",")
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }
 
 func firstNonEmpty(vals ...string) string {

@@ -201,6 +201,38 @@ func TestLoad_UnknownSecretProvider(t *testing.T) {
 	}
 }
 
+func TestLoad_CORSAndHSTS(t *testing.T) {
+	cfg, err := Load(envMap(map[string]string{
+		"DATABASE_URL":          "postgres://localhost/ps",
+		"CORS_ALLOWED_ORIGINS":  "https://dash.example.com, https://ops.example.com ,",
+		"SECURITY_HSTS_ENABLED": "true",
+	}))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(cfg.CORSAllowedOrigins) != 2 ||
+		cfg.CORSAllowedOrigins[0] != "https://dash.example.com" ||
+		cfg.CORSAllowedOrigins[1] != "https://ops.example.com" {
+		t.Errorf("CORSAllowedOrigins = %v, want the two trimmed origins", cfg.CORSAllowedOrigins)
+	}
+	if !cfg.HSTSEnabled {
+		t.Error("HSTSEnabled = false, want true")
+	}
+}
+
+func TestLoad_CORSAndHSTSDefaults(t *testing.T) {
+	cfg, err := Load(envMap(map[string]string{"DATABASE_URL": "postgres://localhost/ps"}))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if cfg.CORSAllowedOrigins != nil {
+		t.Errorf("CORSAllowedOrigins = %v, want nil when unset", cfg.CORSAllowedOrigins)
+	}
+	if cfg.HSTSEnabled {
+		t.Error("HSTSEnabled = true, want false by default")
+	}
+}
+
 // TestRedacted guards against the single most important logging mistake:
 // leaking database/redis credentials into logs.
 func TestRedacted_NeverLeaksCredentials(t *testing.T) {

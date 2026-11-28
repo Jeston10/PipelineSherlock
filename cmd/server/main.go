@@ -220,12 +220,14 @@ func serve(cfg config.Config, db *postgres.DB, logger *slog.Logger) error {
 	worker := application.NewWorker(processor, logger)
 
 	handler := transporthttp.NewRouter(transporthttp.Deps{
-		Readiness: db,
-		Projects:  registerSvc,
-		Webhooks:  ingestSvc,
-		Incidents: incidentSvc,
-		APIKeys:   apiKeySvc,
-		Logger:    logger,
+		Readiness:      db,
+		Projects:       registerSvc,
+		Webhooks:       ingestSvc,
+		Incidents:      incidentSvc,
+		APIKeys:        apiKeySvc,
+		Logger:         logger,
+		AllowedOrigins: cfg.CORSAllowedOrigins,
+		HSTSEnabled:    cfg.HSTSEnabled,
 	})
 
 	srv := &nethttp.Server{
